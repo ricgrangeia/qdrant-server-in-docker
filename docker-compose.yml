@@ -1,0 +1,47 @@
+
+networks:
+  database:
+    name: ${EXTERNAL_DATABASE_NETWORK}
+    external: true
+  proxy:
+    name: ${EXTERNAL_PROXY_NETWORK}
+    external: true
+
+volumes:
+  qdrant-storage:
+
+services:
+  qdrant:
+    
+    image: qdrant/qdrant:latest
+    container_name: qdrant-database
+    env_file: .env 
+    restart: unless-stopped
+
+    networks:
+      - database
+      - proxy
+    
+    environment:
+      QDRANT__SERVICE__API_KEY: "testtest-54c8-495e-8f4d-1f94bfae3f02"
+      QDRANT__STORAGE__OPTIMIZERS__MEMMAP_THRESHOLD_KB: 200000
+    
+    volumes:
+      - qdrant-storage:/qdrant/storage:z
+    
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:6333/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    
+    ports:
+      - 6333:6333
+      - 6334:6334
+    
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${CONTAINER_TRAEFIK_NAME}_route.rule=Host(`${DOMAIN_HOST_NAME}`)
+      - traefik.http.services.${CONTAINER_TRAEFIK_NAME}_route.loadbalancer.server.port=6333
+      - traefik.http.routers.${CONTAINER_TRAEFIK_NAME}_route.tls=true
+      - traefik.http.routers.${CONTAINER_TRAEFIK_NAME}_route.tls.certresolver=letsencrypt
